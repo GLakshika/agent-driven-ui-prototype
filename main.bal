@@ -33,6 +33,9 @@ type GenerateResponse record {
     ComponentResponse[] components;
 };
 
+type LLMTestRequest record {
+    string prompt;
+};
 
 listener http:Listener httpListener = new (8080);
 
@@ -96,6 +99,9 @@ service /api on httpListener {
             },
             components
         };
+    }
+    resource function post llmTest(LLMTestRequest request) returns json|error {
+        return callLLM(request.prompt);
     }
         
 }
