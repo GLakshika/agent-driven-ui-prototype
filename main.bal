@@ -33,75 +33,69 @@ type GenerateResponse record {
     ComponentResponse[] components;
 };
 
-type LLMTestRequest record {
+type AgentTestRequest record {
     string prompt;
+};
+
+type ComponentSelection record {
+    string 'type;
+    string reason;
+};
+
+type SelectionResponse record {
+    ComponentSelection[] components;
 };
 
 listener http:Listener httpListener = new (8080);
 
 service /api on httpListener {
 
-    resource function post generate(GenerateRequest request) returns GenerateResponse {
+    resource function post generate(GenerateRequest request) returns GenerateResponse|error {
 
-        string prompt = request.prompt.toLowerAscii();
+    json selectionJson = check selectComponentsWithLLM(request.prompt);
+    SelectionResponse selection = check selectionJson.cloneWithType();
 
-        ComponentResponse[] components = [];
+    ComponentResponse[] components = [];
 
-        // HTTP component
-        if prompt.includes("http") ||
-        prompt.includes("api") ||
-        prompt.includes("endpoint") ||
-        prompt.includes("web service") ||
-        prompt.includes("remote service") ||
-        prompt.includes("fetch") ||
-        prompt.includes("retrieve") ||
-        prompt.includes("call") ||
-        prompt.includes("request") {
-            components.push(getHttpComponent());
+    foreach ComponentSelection item in selection.components {
+        match item.'type.toUpperAscii() {
+            "HTTP" => {
+                ComponentResponse component = getHttpComponent();
+                component.reason = item.reason;
+                components.push(component);
+            }
+            "TRANSFORM" => {
+                ComponentResponse component = getTransformComponent();
+                component.reason = item.reason;
+                components.push(component);
+            }
+            "DATABASE" => {
+                ComponentResponse component = getDatabaseComponent();
+                component.reason = item.reason;
+                components.push(component);
+            }
+            _ => {
+                // Ignore component types that are not in our catalog.
+            }
         }
-
-        // Transformation component
-        if prompt.includes("transform") ||
-        prompt.includes("convert") ||
-        prompt.includes("mapping") ||
-        prompt.includes("json") ||
-        prompt.includes("reshape") ||
-        prompt.includes("format") ||
-        prompt.includes("modify data") ||
-        prompt.includes("process data") {
-            components.push(getTransformComponent());
-        }
-
-        // Database component
-        if prompt.includes("database") ||
-        prompt.includes("postgres") ||
-        prompt.includes("sql") ||
-        prompt.includes("mysql") ||
-        prompt.includes("store data") ||
-        prompt.includes("save data") ||
-        prompt.includes("persist") ||
-        prompt.includes("relational store") ||
-        prompt.includes("insert") {
-            components.push(getDatabaseComponent());
-        }
-
-        string message = components.length() > 0
-            ? "Components selected successfully"
-            : "No matching component found";
-
-        return {
-            message,
-            workflow: {
-                name: "Generated Integration Workflow",
-                steps: components.map(function (ComponentResponse component) returns string {
-                    return component.component;
-                })
-            },
-            components
-        };
     }
-    resource function post llmTest(LLMTestRequest request) returns json|error {
-        return callLLM(request.prompt);
+
+    string message = components.length() > 0
+        ? "Components selected successfully by LLM"
+        : "No matching component found";
+
+    return {
+        message,
+        workflow: {
+            name: "Generated Integration Workflow",
+            steps: components.map(function (ComponentResponse component) returns string {
+                return component.component;
+            })
+        },
+        components
+    };
+}
+    resource function post agentTest(AgentTestRequest request) returns json|error {
+        return selectComponentsWithLLM(request.prompt);
     }
-        
 }
