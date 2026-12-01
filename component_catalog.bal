@@ -47,16 +47,13 @@ function getDatabaseComponent() returns ComponentResponse {
 }
 
 function getCatalogDescription() returns string {
-    string description = "Available UI components:\n\n" +
-        "HTTP:\n" +
-        "Purpose: Communicate with external APIs and web services.\n" +
-        "Select when the user wants to fetch, retrieve, or send data to an external service.\n\n" +
-        "TRANSFORM:\n" +
-        "Purpose: Transform, map, convert, or modify data.\n" +
-        "Select when the user wants to change data formats, map fields, or process data.\n\n" +
-        "DATABASE:\n" +
-        "Purpose: Store, retrieve, or query persistent data.\n" +
-        "Select when the user wants to save, insert, or retrieve data from a database.";
+    string description = "Available UI components:\n\n";
+
+    foreach CatalogItem item in componentCatalog {
+        description += item.id + ":\n";
+        description += "Purpose: " + item.description + "\n";
+        description += "Selection guidance: " + item.selectionHint + "\n\n";
+    }
 
     return description;
 }

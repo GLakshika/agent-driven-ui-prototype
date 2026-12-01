@@ -45,17 +45,21 @@ function callLLM(string prompt) returns json|error {
 function buildComponentSelectionPrompt(string userPrompt) returns string {
     string catalog = getCatalogDescription();
 
-    string prompt = "You are a UI workflow planning agent.\n\n" +
+    string prompt = "You are an integration workflow planning agent.\n\n" +
         catalog + "\n\n" +
         "User request:\n" + userPrompt + "\n\n" +
-        "Instructions:\n" +
-        "1. Select only components that are relevant to the user request.\n" +
-        "2. Select components from the available catalog only.\n" +
+        "Your task:\n" +
+        "1. Understand the user's intended integration workflow.\n" +
+        "2. Select only the necessary components from the provided catalog.\n" +
         "3. Arrange components in the correct execution order.\n" +
-        "4. Do not invent new components.\n" +
-        "5. Return your response as JSON only.\n\n" +
+        "4. Do not select components that are not required.\n" +
+        "5. Do not invent components outside the catalog.\n" +
+        "6. Include a concise reason for every selected component.\n" +
+        "7. If no catalog component is required, return an empty components array.\n" +
+        "8. Return valid JSON only. Do not include markdown, explanations or text outside JSON.\n\n" +
         "Required JSON format:\n" +
-        "{\"components\":[{\"type\":\"HTTP\",\"reason\":\"reason for selection\"}]}";
+        "{\"components\":[{\"type\":\"HTTP\",\"reason\":\"reason\"},{\"type\":\"TRANSFORM\",\"reason\":\"reason\"}]}\n\n" +
+        "The components array must follow execution order.";
 
     return prompt;
 }

@@ -46,6 +46,31 @@ type SelectionResponse record {
     ComponentSelection[] components;
 };
 
+type CatalogItem record{
+    string id;
+    string description;
+    string selectionHint;
+};
+
+
+CatalogItem[] componentCatalog = [
+    {
+        id: "HTTP",
+        description: "Communicates with external APIs and web services.",
+        selectionHint: "Use when retrieving, fetching or sending data to an external service."
+    },
+    {
+        id: "TRANSFORM",
+        description: "Transforms, maps, converts or reshapes data.",
+        selectionHint: "Use when data must be modified, converted, mapped or restructured."
+    },
+    {
+        id: "DATABASE",
+        description: "Stores, retrieves or queries persistent data.",
+        selectionHint: "Use when data must be saved, inserted, queried or retrieved from a database."
+    }
+];
+
 listener http:Listener httpListener = new (8080);
 
 service /api on httpListener {
@@ -56,26 +81,38 @@ service /api on httpListener {
     SelectionResponse selection = check selectionJson.cloneWithType();
 
     ComponentResponse[] components = [];
+    boolean httpAdded = false;
+    boolean transformAdded = false;
+    boolean databaseAdded = false;
 
     foreach ComponentSelection item in selection.components {
         match item.'type.toUpperAscii() {
             "HTTP" => {
-                ComponentResponse component = getHttpComponent();
-                component.reason = item.reason;
-                components.push(component);
+                if !httpAdded {
+                    ComponentResponse component = getHttpComponent();
+                    component.reason = item.reason;
+                    components.push(component);
+                    httpAdded = true;
+                }
             }
             "TRANSFORM" => {
-                ComponentResponse component = getTransformComponent();
-                component.reason = item.reason;
-                components.push(component);
+                if !transformAdded {
+                    ComponentResponse component = getTransformComponent();
+                    component.reason = item.reason;
+                    components.push(component);
+                    transformAdded = true;
+                }
             }
             "DATABASE" => {
-                ComponentResponse component = getDatabaseComponent();
-                component.reason = item.reason;
-                components.push(component);
+                if !databaseAdded {
+                    ComponentResponse component = getDatabaseComponent();
+                    component.reason = item.reason;
+                    components.push(component);
+                    databaseAdded = true;
+                }
             }
             _ => {
-                // Ignore component types that are not in our catalog.
+                // Ignore unsupported component types.
             }
         }
     }
