@@ -29,6 +29,7 @@ type WorkflowPlan record {
 
 type GenerateResponse record {
     string message;
+    string plan;
     WorkflowPlan workflow;
     ComponentResponse[] components;
 };
@@ -43,6 +44,7 @@ type ComponentSelection record {
 };
 
 type SelectionResponse record {
+    string plan;
     ComponentSelection[] components;
 };
 
@@ -123,17 +125,19 @@ service /api on httpListener {
     foreach ComponentSelection item in selection.components {
         string componentType = item.'type.toUpperAscii();
 
-        boolean alreadyAdded = false;
+        if isCatalogComponent(componentType) {
+            boolean alreadyAdded = false;
 
-        foreach ComponentResponse existing in components {
-            if existing.component == componentType {
-                alreadyAdded = true;
+            foreach ComponentResponse existing in components {
+                if existing.component == componentType {
+                    alreadyAdded = true;
+                }
             }
-        }
 
-        if !alreadyAdded {
-            ComponentResponse component = check buildComponent(componentType, item.reason);
-            components.push(component);
+            if !alreadyAdded {
+                ComponentResponse component = check buildComponent(componentType, item.reason);
+                components.push(component);
+            }
         }
     }
 
@@ -143,6 +147,7 @@ service /api on httpListener {
 
     return {
         message,
+        plan:selection.plan,
         workflow: {
             name: "Generated Integration Workflow",
             steps: components.map(function (ComponentResponse component) returns string {
@@ -170,4 +175,13 @@ function buildComponent(string componentType, string reason) returns ComponentRe
     }
 
     return error("Unsupported component type: " + componentType);
+}
+function isCatalogComponent(string componentType) returns boolean {
+    foreach CatalogItem item in componentCatalog {
+        if item.id.toUpperAscii() == componentType.toUpperAscii() {
+            return true;
+        }
+    }
+
+    return false;
 }

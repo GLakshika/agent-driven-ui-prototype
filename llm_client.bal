@@ -50,20 +50,23 @@ function buildComponentSelectionPrompt(string userPrompt) returns string {
         "User request:\n" + userPrompt + "\n\n" +
         "Your task:\n" +
         "1. Understand the user's intended integration workflow.\n" +
-        "2. Select only the necessary components from the provided catalog.\n" +
-        "3. Arrange components in the correct execution order.\n" +
-        "4. Do not select components that are not required.\n" +
-        "5. Do not invent components outside the catalog.\n" +
-        "6. Include a concise reason for every selected component.\n" +
-        "7. If no catalog component is required, return an empty components array.\n" +
-        "8. Return valid JSON only. Do not include markdown, explanations or text outside JSON.\n\n" +
+        "2. Briefly describe your workflow plan in the plan field.\n" +
+        "3. Select only the necessary components from the provided catalog.\n" +
+        "4. Arrange components in the correct execution order.\n" +
+        "5. Do not select components that are not required.\n" +
+        "6. Do not invent components outside the catalog.\n" +
+        "7. Include a concise reason for every selected component.\n" +
+        "8. Every component object must contain both type and reason fields.\n" +
+        "9. Never return incomplete, null or empty component objects.\n" +
+        "10. Only use component types that exist in the provided catalog.\n" +
+        "11. If no catalog component is required, return an empty components array.\n" +
+        "12. Return valid JSON only. Do not include markdown, explanations or text outside JSON.\n\n" +
         "Required JSON format:\n" +
-        "{\"components\":[{\"type\":\"HTTP\",\"reason\":\"reason\"},{\"type\":\"TRANSFORM\",\"reason\":\"reason\"}]}\n\n" +
+        "{\"plan\":\"Brief workflow plan\",\"components\":[{\"type\":\"HTTP\",\"reason\":\"reason\"},{\"type\":\"TRANSFORM\",\"reason\":\"reason\"}]}\n\n" +
         "The components array must follow execution order.";
 
     return prompt;
 }
-
 function selectComponentsWithLLM(string userPrompt) returns json|error {
     string prompt = buildComponentSelectionPrompt(userPrompt);
 
