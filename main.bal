@@ -50,6 +50,7 @@ type CatalogItem record{
     string id;
     string description;
     string selectionHint;
+    UiSchema ui;
 };
 
 
@@ -57,17 +58,54 @@ CatalogItem[] componentCatalog = [
     {
         id: "HTTP",
         description: "Communicates with external APIs and web services.",
-        selectionHint: "Use when retrieving, fetching or sending data to an external service."
+        selectionHint: "Use when retrieving, fetching or sending data to an external service.",
+        ui: {
+            title: "HTTP Request Configuration",
+            fields: [
+                {name: "method", label: "HTTP Method", 'type: "select"},
+                {name: "url", label: "Endpoint URL", 'type: "text"},
+                {name: "headers", label: "Headers", 'type: "text"}
+            ]
+        }
     },
     {
         id: "TRANSFORM",
         description: "Transforms, maps, converts or reshapes data.",
-        selectionHint: "Use when data must be modified, converted, mapped or restructured."
+        selectionHint: "Use when data must be modified, converted, mapped or restructured.",
+        ui: {
+            title: "Data Transformation",
+            fields: [
+                {name: "source", label: "Source Data", 'type: "text"},
+                {name: "target", label: "Target Structure", 'type: "text"}
+            ]
+        }
     },
     {
         id: "DATABASE",
         description: "Stores, retrieves or queries persistent data.",
-        selectionHint: "Use when data must be saved, inserted, queried or retrieved from a database."
+        selectionHint: "Use when data must be saved, inserted, queried or retrieved from a database.",
+        ui: {
+            title: "Data Configuration",
+            fields: [
+                {name: "host", label: "Database Host", 'type: "text"},
+                {name: "port", label: "Port", 'type: "number"},
+                {name: "database", label: "Database Name", 'type: "text"},
+                {name: "username", label: "Username", 'type: "text"}
+            ]
+        }
+    },
+    {
+        id: "FILE",
+        description: "Reads data from files or writes data to files.",
+        selectionHint: "Use when the workflow requires reading, loading or writing file data.",
+        ui: {
+            title: "File Configuration",
+            fields: [
+                {name: "path", label: "File Path", 'type: "text"},
+                {name: "format", label: "File Format", 'type: "select"},
+                {name: "operation", label: "File Operation", 'type: "select"}
+            ]
+        }
     }
 ];
 
@@ -81,39 +119,21 @@ service /api on httpListener {
     SelectionResponse selection = check selectionJson.cloneWithType();
 
     ComponentResponse[] components = [];
-    boolean httpAdded = false;
-    boolean transformAdded = false;
-    boolean databaseAdded = false;
 
     foreach ComponentSelection item in selection.components {
-        match item.'type.toUpperAscii() {
-            "HTTP" => {
-                if !httpAdded {
-                    ComponentResponse component = getHttpComponent();
-                    component.reason = item.reason;
-                    components.push(component);
-                    httpAdded = true;
-                }
+        string componentType = item.'type.toUpperAscii();
+
+        boolean alreadyAdded = false;
+
+        foreach ComponentResponse existing in components {
+            if existing.component == componentType {
+                alreadyAdded = true;
             }
-            "TRANSFORM" => {
-                if !transformAdded {
-                    ComponentResponse component = getTransformComponent();
-                    component.reason = item.reason;
-                    components.push(component);
-                    transformAdded = true;
-                }
-            }
-            "DATABASE" => {
-                if !databaseAdded {
-                    ComponentResponse component = getDatabaseComponent();
-                    component.reason = item.reason;
-                    components.push(component);
-                    databaseAdded = true;
-                }
-            }
-            _ => {
-                // Ignore unsupported component types.
-            }
+        }
+
+        if !alreadyAdded {
+            ComponentResponse component = check buildComponent(componentType, item.reason);
+            components.push(component);
         }
     }
 
@@ -135,4 +155,19 @@ service /api on httpListener {
     resource function post agentTest(AgentTestRequest request) returns json|error {
         return selectComponentsWithLLM(request.prompt);
     }
+    
+}
+function buildComponent(string componentType, string reason) returns ComponentResponse|error {
+    foreach CatalogItem item in componentCatalog {
+        if item.id.toUpperAscii() == componentType.toUpperAscii() {
+            return {
+                id: "step-" + componentType.toLowerAscii(),
+                component: item.id,
+                reason: reason,
+                ui: item.ui
+            };
+        }
+    }
+
+    return error("Unsupported component type: " + componentType);
 }
