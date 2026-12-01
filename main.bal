@@ -16,15 +16,23 @@ type UiSchema record {
 };
 
 type ComponentResponse record {
+    string id;
     string component;
     string reason;
     UiSchema ui;
 };
 
+type WorkflowPlan record {
+    string name;
+    string[] steps;
+};
+
 type GenerateResponse record {
     string message;
+    WorkflowPlan workflow;
     ComponentResponse[] components;
 };
+
 
 listener http:Listener httpListener = new (8080);
 
@@ -46,18 +54,7 @@ service /api on httpListener {
         prompt.includes("retrieve") ||
         prompt.includes("call") ||
         prompt.includes("request") {
-            components.push({
-                component: "HTTP",
-                reason: "Selected to retrive a data from external API.",
-                ui: {
-                    title: "HTTP Request Configuration",
-                    fields: [
-                        {name: "method", label: "HTTP Method", 'type: "select"},
-                        {name: "url", label: "Endpoint URL", 'type: "text"},
-                        {name: "headers", label: "Headers", 'type: "text"}
-                    ]
-                }
-            });
+            components.push(getHttpComponent());
         }
 
         // Transformation component
@@ -69,17 +66,7 @@ service /api on httpListener {
         prompt.includes("format") ||
         prompt.includes("modify data") ||
         prompt.includes("process data") {
-            components.push({
-                component: "TRANSFORM",
-                reason: "Selected to transform the retrieved data into the required structure.",
-                ui: {
-                    title: "Data Transformation",
-                    fields: [
-                        {name: "source", label: "Source Data", 'type: "text"},
-                        {name: "target", label: "Target Structure", 'type: "text"}
-                    ]
-                }
-            });
+            components.push(getTransformComponent());
         }
 
         // Database component
@@ -92,19 +79,7 @@ service /api on httpListener {
         prompt.includes("persist") ||
         prompt.includes("relational store") ||
         prompt.includes("insert") {
-            components.push({
-                component: "DATABASE",
-                reason:"Selected to store the processed data in a database.",
-                ui: {
-                    title: "Database Configuration",
-                    fields: [
-                        {name: "host", label: "Database Host", 'type: "text"},
-                        {name: "port", label: "Port", 'type: "number"},
-                        {name: "database", label: "Database Name", 'type: "text"},
-                        {name: "username", label: "Username", 'type: "text"}
-                    ]
-                }
-            });
+            components.push(getDatabaseComponent());
         }
 
         string message = components.length() > 0
@@ -113,6 +88,12 @@ service /api on httpListener {
 
         return {
             message,
+            workflow: {
+                name: "Generated Integration Workflow",
+                steps: components.map(function (ComponentResponse component) returns string {
+                    return component.component;
+                })
+            },
             components
         };
     }

@@ -8,6 +8,7 @@ interface UiField {
 }
 
 interface ComponentResponse {
+  id: string;
   component: string;
   reason: string;
   ui: {
@@ -16,8 +17,14 @@ interface ComponentResponse {
   };
 }
 
+interface WorkflowPlan {
+  name: string;
+  steps: string[];
+}
+
 interface GenerateResponse {
   message: string;
+  workflow: WorkflowPlan;
   components: ComponentResponse[];
 }
 
@@ -30,60 +37,101 @@ function App() {
   const [savedData, setSavedData] = useState<Record<string, Record<string, string>>>({});
   const [workflowPrompt, setWorkflowPrompt] = useState("");
 
-  const handleSaveConfiguration = (componentName: string) => {
+  const handleSaveConfiguration = (componentId: string) => {
     setSavedData((prev) => ({
       ...prev,
-      [componentName]: { ...configurations[componentName] },
+      [componentId]: { ...configurations[componentId] },
     }));
 
     setSavedComponents((prev) => ({
       ...prev,
-      [componentName]: true,
+      [componentId]: true,
     }));
   };
 
   const handleFieldChange = (
-    componentName: string,
+    componentId: string,
     fieldName: string,
     value: string
   ) => {
     setConfigurations((prev) => ({
       ...prev,
-      [componentName]: {
-        ...prev[componentName],
+      [componentId]: {
+        ...prev[componentId],
         [fieldName]: value,
       },
     }));
   };
 
-  const handleRemoveComponent = (componentName: string) => {
+  const handleRemoveComponent = (componentId: string) => {
     setResult((prev) =>
       prev
-        ? {
-            ...prev,
-            components: prev.components.filter(
-              (component) => component.component !== componentName
-            ),
-          }
+        ? (() => {
+            const components = prev.components.filter(
+              (component) => component.id !== componentId
+            );
+
+            return {
+              ...prev,
+              components,
+              workflow: {
+                ...prev.workflow,
+                steps: components.map((component) => component.component),
+              },
+            };
+          })()
         : prev
     );
-
     setConfigurations((prev) => {
       const updated = { ...prev };
-      delete updated[componentName];
+      delete updated[componentId];
       return updated;
     });
 
     setSavedComponents((prev) => {
       const updated = { ...prev };
-      delete updated[componentName];
+      delete updated[componentId];
       return updated;
     });
 
     setSavedData((prev) => {
       const updated = { ...prev };
-      delete updated[componentName];
+      delete updated[componentId];
       return updated;
+    });
+  };
+
+  const handleMoveComponent = (componentId: string, direction: "up" | "down") => {
+    setResult((prev) => {
+      if (!prev) return prev;
+
+      const components = [...prev.components];
+      const currentIndex = components.findIndex(
+        (component) => component.id === componentId
+      );
+
+      if (currentIndex === -1) return prev;
+
+      const newIndex =
+        direction === "up" ? currentIndex - 1 : currentIndex + 1;
+
+      if (newIndex < 0 || newIndex >= components.length) {
+        return prev;
+      }
+
+      [components[currentIndex], components[newIndex]] = [
+        components[newIndex],
+        components[currentIndex],
+      ];
+
+      return {
+        ...prev,
+        components,
+        workflow: {
+          ...prev.workflow,
+          steps: components.map((component) => component.component),
+        },
+      };
     });
   };
 
@@ -149,7 +197,7 @@ function App() {
           <h2>Workspace</h2>
           {result && result.components.length > 0 && (
             <div className="workflow-header">
-              <h3>Generated Integration Workflow</h3>
+              <h3>{result.workflow.name}</h3>
               <p>{workflowPrompt}</p>
             </div>
           )}
@@ -169,7 +217,7 @@ function App() {
                 <div className="flow-step" key={index}>
                   <div className="generated-ui">
                     <div className="component-badge">
-                      {component.component} COMPONENT
+                      {component.id} COMPONENT
                     </div>
 
                     <h3>{component.ui.title}</h3>
@@ -177,9 +225,24 @@ function App() {
                       <strong>Why this component?</strong>
                       <p>{component.reason}</p>
                     </div>
+                    <div className="reorder-buttons">
+                      <button
+                        onClick={() => handleMoveComponent(component.id, "up")}
+                        disabled={index === 0}
+                      >
+                        ↑ Move Up
+                      </button>
+
+                      <button
+                        onClick={() => handleMoveComponent(component.id, "down")}
+                        disabled={index === result.components.length - 1}
+                      >
+                        ↓ Move Down
+                      </button>
+                    </div>
                     <button
                       className="remove-button"
-                      onClick={() => handleRemoveComponent(component.component)}
+                      onClick={() => handleRemoveComponent(component.id)}
                     >
                       Remove Component
                     </button>
@@ -191,10 +254,10 @@ function App() {
 
                           {field.type === "select" ? (
                             <select
-                              value={configurations[component.component]?.[field.name] || ""}
+                              value={configurations[component.id]?.[field.name] || ""}
                               onChange={(e) =>
                                 handleFieldChange(
-                                  component.component,
+                                  component.id,
                                   field.name,
                                   e.target.value
                                 )
@@ -209,11 +272,11 @@ function App() {
                           ) : (
                             <input
                               type={field.type}
-                              value={configurations[component.component]?.[field.name] || ""}
+                              value={configurations[component.id]?.[field.name] || ""}
                               placeholder={`Enter ${field.label.toLowerCase()}`}
                               onChange={(e) =>
                                 handleFieldChange(
-                                  component.component,
+                                  component.id,
                                   field.name,
                                   e.target.value
                                 )
@@ -226,17 +289,17 @@ function App() {
 
                     <button
                       className="save-button"
-                      onClick={() => handleSaveConfiguration(component.component)}
+                      onClick={() => handleSaveConfiguration(component.id)}
                     >
                       Save Configuration
                     </button>
 
-                    {savedComponents[component.component] && (
+                    {savedComponents[component.id] && (
                       <div className="saved-summary">
                         <p className="saved-message">Configuration Saved</p>
                         <h4>Saved Details</h4>
 
-                        {Object.entries(savedData[component.component] || {}).map(
+                        {Object.entries(savedData[component.id] || {}).map(
                           ([key, value]) => (
                             <div className="saved-item" key={key}>
                               <strong>{key}:</strong> {value || "Not entered"}

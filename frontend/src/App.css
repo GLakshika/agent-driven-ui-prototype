@@ -292,3 +292,28 @@
   font-size: 14px;
   line-height: 1.6;
 }
+
+.reorder-buttons {
+  display: flex;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.reorder-buttons button {
+  padding: 8px 14px;
+  border: 1px solid #d0d0d0;
+  border-radius: 6px;
+  background: #f5f5f5;
+  color: #333;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.reorder-buttons button:hover:not(:disabled) {
+  background: #e4e4e4;
+}
+
+.reorder-buttons button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
