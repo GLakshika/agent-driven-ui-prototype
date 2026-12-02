@@ -39,6 +39,10 @@ function App() {
   const [savedComponents, setSavedComponents] = useState<Record<string, boolean>>({});
   const [savedData, setSavedData] = useState<Record<string, Record<string, string>>>({});
   const [workflowPrompt, setWorkflowPrompt] = useState("");
+  const [pendingClarification, setPendingClarification] = useState<{
+    originalPrompt: string;
+    question: string;
+  } | null>(null);
 
   const handleSaveConfiguration = (componentId: string) => {
     setSavedData((prev) => ({
@@ -139,23 +143,42 @@ function App() {
     });
   };
 
+  
   async function generateUI() {
     if (!prompt.trim()) return;
 
     setLoading(true);
 
     try {
+      // Combine the original request with the user's clarification answer
+      const requestPrompt = pendingClarification
+        ? `${pendingClarification.originalPrompt}\n\nAdditional information: ${prompt.trim()}`
+        : prompt.trim();
+
       const response = await fetch("/api/generate", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ prompt: prompt.toLowerCase().trim() }),
+        body: JSON.stringify({ prompt: requestPrompt }),
       });
 
       const data: GenerateResponse = await response.json();
+
       setResult(data);
-      setWorkflowPrompt(prompt);
+      setWorkflowPrompt(requestPrompt);
+
+      // Remember the original request if another clarification is needed
+      if (data.clarification?.trim()) {
+        setPendingClarification({
+          originalPrompt: requestPrompt,
+          question: data.clarification,
+        });
+      } else {
+        setPendingClarification(null);
+      }
+
+      setPrompt("");
     } catch (error) {
       alert("Could not connect to Ballerina backend.");
       console.error(error);
@@ -186,14 +209,33 @@ function App() {
             <button onClick={() => setPrompt("transform")}>Transform</button>
           </div>
 
+          {pendingClarification && (
+            <div className="clarification-input-message">
+              <strong>Answer the assistant's question</strong>
+              <p>{pendingClarification.question}</p>
+            </div>
+          )}
+
           <textarea
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Describe what you want to build..."
+            placeholder={
+              pendingClarification
+                ? "Enter your clarification answer..."
+                : "Describe what you want to build..."
+            }
           />
 
-          <button className="generate-button" onClick={generateUI}>
-            {loading ? "Generating..." : "Generate UI"}
+          <button
+            className="generate-button"
+            onClick={generateUI}
+            disabled={loading || !prompt.trim()}
+          >
+            {loading
+              ? "Generating..."
+              : pendingClarification
+                ? "Submit Answer"
+                : "Generate UI"}
           </button>
         </section>
 
