@@ -53,6 +53,7 @@ function callLLM(string prompt) returns json|error {
     return responseBody;
 }
 
+
 function buildComponentSelectionPrompt(string userPrompt) returns string {
     string catalog = getCatalogDescription();
 
@@ -61,23 +62,32 @@ function buildComponentSelectionPrompt(string userPrompt) returns string {
         "User request:\n" + userPrompt + "\n\n" +
         "Your task:\n" +
         "1. Understand the user's intended integration workflow.\n" +
-        "2. Briefly describe your workflow plan in the plan field.\n" +
-        "3. Select only the necessary components from the provided catalog.\n" +
-        "4. Arrange components in the correct execution order.\n" +
-        "5. Do not select components that are not required.\n" +
-        "6. Do not invent components outside the catalog.\n" +
-        "7. Include a concise reason for every selected component.\n" +
-        "8. Every component object must contain both type and reason fields.\n" +
-        "9. Never return incomplete, null or empty component objects.\n" +
-        "10. Only use component types that exist in the provided catalog.\n" +
-        "11. If no catalog component is required, return an empty components array.\n" +
-        "12. Return valid JSON only. Do not include markdown, explanations or text outside JSON.\n\n" +
+        "2. Identify the required components from the available catalog.\n" +
+        "3. Briefly describe the intended workflow in the plan field.\n" +
+        "4. Arrange selected components in the correct execution order.\n" +
+        "5. Select components based on the user's stated operations and data sources or destinations.\n" +
+        "6. Distinguish workflow information from configuration information.\n" +
+        "7. Workflow information describes WHAT the user wants to do and which systems or operations are involved.\n" +
+        "8. Configuration information includes API URLs, HTTP methods, headers, authentication details, file paths, database hosts, ports, usernames and passwords.\n" +
+        "9. NEVER ask for configuration information before selecting components. These details will be collected later through the generated UI components.\n" +
+        "10. For example, 'Fetch employee details from an external REST API' is sufficient to select the HTTP component. Do not ask for the API URL or headers.\n" +
+        "11. Similarly, if the user asks to read a file or save data to a database, select the corresponding catalog components even if file paths or database connection details are missing.\n" +
+        "12. Ask for clarification only when essential workflow-level information is missing and the intended components cannot be determined confidently.\n" +
+        "13. For example, 'I want to process some data' is ambiguous because the data source and intended processing or destination are unknown.\n" +
+        "14. For ambiguous requests, return an empty components array and one concise clarification question.\n" +
+        "15. If the request is clearly unrelated to the available integration components, return an empty components array and leave clarification empty.\n" +
+        "16. If the request is sufficiently clear, select the required components and leave clarification empty.\n" +
+        "17. Include a concise reason for every selected component.\n" +
+        "18. Never invent components outside the provided catalog.\n" +
+        "19. Always include plan, clarification and components fields.\n" +
+        "20. Return valid JSON only. Do not include markdown or explanations outside JSON.\n\n" +
         "Required JSON format:\n" +
-        "{\"plan\":\"Brief workflow plan\",\"components\":[{\"type\":\"HTTP\",\"reason\":\"reason\"},{\"type\":\"TRANSFORM\",\"reason\":\"reason\"}]}\n\n" +
+        "{\"plan\":\"Brief workflow plan\",\"clarification\":\"Question if clarification is needed, otherwise empty string\",\"components\":[{\"type\":\"HTTP\",\"reason\":\"reason\"}]}\n\n" +
         "The components array must follow execution order.";
 
     return prompt;
 }
+
 function selectComponentsWithLLM(string userPrompt) returns json|error {
     string prompt = buildComponentSelectionPrompt(userPrompt);
 

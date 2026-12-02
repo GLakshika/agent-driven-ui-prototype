@@ -30,6 +30,7 @@ type WorkflowPlan record {
 type GenerateResponse record {
     string message;
     string plan;
+    string clarification;
     WorkflowPlan workflow;
     ComponentResponse[] components;
 };
@@ -45,6 +46,7 @@ type ComponentSelection record {
 
 type SelectionResponse record {
     string plan;
+    string clarification?;
     ComponentSelection[] components;
 };
 
@@ -115,48 +117,77 @@ listener http:Listener httpListener = new (8080);
 
 service /api on httpListener {
 
-    resource function post generate(GenerateRequest request) returns GenerateResponse|error {
+    resource function post generate(GenerateRequest request) returns http:Response|error {
+
+        if request.prompt.trim().length() == 0 {
+            http:Response response = new;
+            response.statusCode = 400;
+            response.setJsonPayload({
+                message: "Prompt cannot be empty."
+            });
+            return response;
+        }
 
     json selectionJson = check selectComponentsWithLLM(request.prompt);
     SelectionResponse selection = check selectionJson.cloneWithType();
     check validateSelection(selection);
     ComponentResponse[] components = [];
 
-    foreach ComponentSelection item in selection.components {
-        string componentType = item.'type.toUpperAscii();
+    string clarification = selection.clarification ?:"";
 
-        if isCatalogComponent(componentType) {
-            boolean alreadyAdded = false;
+    if clarification.trim().length() == 0{
 
-            foreach ComponentResponse existing in components {
-                if existing.component == componentType {
-                    alreadyAdded = true;
+        foreach ComponentSelection item in selection.components {
+            string componentType = item.'type.toUpperAscii();
+
+            if isCatalogComponent(componentType) {
+                boolean alreadyAdded = false;
+
+                foreach ComponentResponse existing in components {
+                    if existing.component == componentType {
+                        alreadyAdded = true;
+                    }
                 }
-            }
 
-            if !alreadyAdded {
-                ComponentResponse component = check buildComponent(componentType, item.reason);
-                components.push(component);
+                if !alreadyAdded {
+                    ComponentResponse component = check buildComponent(componentType, item.reason);
+                    components.push(component);
+                }
             }
         }
     }
+    string message = "";
 
-    string message = components.length() > 0
-        ? "Components selected successfully by LLM"
-        : "No matching component found";
+    if clarification.trim().length() > 0 {
+        message = "Clarification required";
+    } else if components.length() > 0 {
+        message = "Components selected successfully by LLM";
+    } else {
+        message = "No matching component found";
+    }
 
-    return {
+    http:Response response = new;
+    response.statusCode = 200;
+
+    json componentsJson = check components.cloneWithType();
+
+    json responseBody = {
         message,
-        plan:selection.plan,
+        plan: selection.plan,
+        clarification,
         workflow: {
             name: "Generated Integration Workflow",
             steps: components.map(function (ComponentResponse component) returns string {
                 return component.component;
             })
         },
-        components
+        components: componentsJson
     };
-}
+
+        response.setJsonPayload(responseBody);
+
+        return response;
+    }
     resource function post agentTest(AgentTestRequest request) returns json|error {
         return selectComponentsWithLLM(request.prompt);
     }
