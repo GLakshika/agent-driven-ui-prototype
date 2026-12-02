@@ -39,7 +39,18 @@ function callLLM(string prompt) returns json|error {
 
     http:Response response = check clients->post("/openai/v1/chat/completions", request);
 
-    return check response.getJsonPayload();
+    json responseBody = check response.getJsonPayload();
+
+    if response.statusCode < 200 || response.statusCode >= 300 {
+        return error(
+            "Groq API request failed. HTTP status: " +
+            response.statusCode.toString() +
+            ". Response: " +
+            responseBody.toJsonString()
+        );
+    }
+
+    return responseBody;
 }
 
 function buildComponentSelectionPrompt(string userPrompt) returns string {
@@ -72,9 +83,23 @@ function selectComponentsWithLLM(string userPrompt) returns json|error {
 
     json response = check callLLM(prompt);
 
-    ChatCompletionResponse chatCompletion = check response.cloneWithType();
+    ChatCompletionResponse chatCompletion =
+        check response.cloneWithType();
+
+    // Check whether the LLM returned any choices.
+    if chatCompletion.choices.length() == 0 {
+        return error("The LLM returned an empty response.");
+    }
+
+    // Extract the response content.
     string content = chatCompletion.choices[0].message.content;
 
+    // Check whether the response content is empty.
+    if content.trim().length() == 0 {
+        return error("The LLM returned empty content.");
+    }
+
+    // Parse the JSON returned by the LLM.
     json selections = check content.fromJsonString();
 
     return selections;

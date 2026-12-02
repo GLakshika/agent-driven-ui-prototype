@@ -39,7 +39,7 @@ type AgentTestRequest record {
 };
 
 type ComponentSelection record {
-    string 'type;
+    string 'type; 
     string reason;
 };
 
@@ -119,7 +119,7 @@ service /api on httpListener {
 
     json selectionJson = check selectComponentsWithLLM(request.prompt);
     SelectionResponse selection = check selectionJson.cloneWithType();
-
+    check validateSelection(selection);
     ComponentResponse[] components = [];
 
     foreach ComponentSelection item in selection.components {
@@ -184,4 +184,30 @@ function isCatalogComponent(string componentType) returns boolean {
     }
 
     return false;
+}
+
+function validateSelection(SelectionResponse selection) returns error? {
+
+    if selection.plan.trim().length() == 0 {
+        return error("The agent returned an empty workflow plan.");
+    }
+
+    foreach ComponentSelection item in selection.components {
+
+        string componentType = item.'type.trim().toUpperAscii();
+
+        if componentType.length() == 0 {
+            return error("The agent returned an empty component type.");
+        }
+
+        if item.reason.trim().length() == 0 {
+            return error("Missing reason for component: " + componentType);
+        }
+
+        if !isCatalogComponent(componentType) {
+            return error("Unsupported component selected by agent: " + componentType);
+        }
+    }
+
+    return;
 }
