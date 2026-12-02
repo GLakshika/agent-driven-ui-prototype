@@ -62,7 +62,7 @@ CatalogItem[] componentCatalog = [
     {
         id: "HTTP",
         description: "Communicates with external APIs and web services.",
-        selectionHint: "Use when retrieving, fetching or sending data to an external service.",
+        selectionHint: "Use when the workflow requires calling REST APIs, sending HTTP requests, or retrieving or sending data to external web services.",
         ui: {
             title: "HTTP Request Configuration",
             fields: [
@@ -75,7 +75,7 @@ CatalogItem[] componentCatalog = [
     {
         id: "TRANSFORM",
         description: "Transforms, maps, converts or reshapes data.",
-        selectionHint: "Use when data must be modified, converted, mapped or restructured.",
+        selectionHint: "Use when the workflow requires modifying, filtering, mapping, converting, restructuring, or changing data from one format or structure to another.",
         ui: {
             title: "Data Transformation",
             fields: [
@@ -87,7 +87,7 @@ CatalogItem[] componentCatalog = [
     {
         id: "DATABASE",
         description: "Stores, retrieves or queries persistent data.",
-        selectionHint: "Use when data must be saved, inserted, queried or retrieved from a database.",
+        selectionHint: "Use when the workflow requires interacting with a database, including inserting, updating, saving, querying, or retrieving records.",
         ui: {
             title: "Data Configuration",
             fields: [
@@ -101,7 +101,7 @@ CatalogItem[] componentCatalog = [
     {
         id: "FILE",
         description: "Reads data from files or writes data to files.",
-        selectionHint: "Use when the workflow requires reading, loading or writing file data.",
+        selectionHint: "Use when the workflow requires reading, loading, processing, or writing file-based data, including CSV, JSON, XML, or other file formats.",
         ui: {
             title: "File Configuration",
             fields: [
@@ -219,8 +219,19 @@ function isCatalogComponent(string componentType) returns boolean {
 
 function validateSelection(SelectionResponse selection) returns error? {
 
+    // Allow an empty plan only when there are no components
+    // and no clarification is required.
     if selection.plan.trim().length() == 0 {
-        return error("The agent returned an empty workflow plan.");
+        if selection.components.length() > 0 {
+            return error("The agent returned an empty workflow plan.");
+        }
+
+        if (selection.clarification ?: "").trim().length() > 0 {
+            return error("The agent returned an empty workflow plan for a clarification request.");
+        }
+
+        // Unrelated request: no plan, no clarification, no components.
+        return;
     }
 
     foreach ComponentSelection item in selection.components {

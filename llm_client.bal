@@ -83,7 +83,11 @@ function buildComponentSelectionPrompt(string userPrompt) returns string {
         "20. Return valid JSON only. Do not include markdown or explanations outside JSON.\n\n" +
         "Required JSON format:\n" +
         "{\"plan\":\"Brief workflow plan\",\"clarification\":\"Question if clarification is needed, otherwise empty string\",\"components\":[{\"type\":\"HTTP\",\"reason\":\"reason\"}]}\n\n" +
+        "Requests that are greetings or general conversation, such as 'Hello', 'Hi', 'Good morning' or 'How are you?', are not integration workflows.\n" +
+        "For greetings and unrelated general conversation, return an empty components array and leave clarification empty.\n" +
+        "Do not ask integration-related clarification questions unless the user has expressed an intention to create or perform an integration workflow.\n" +
         "The components array must follow execution order.";
+        
 
     return prompt;
 }
