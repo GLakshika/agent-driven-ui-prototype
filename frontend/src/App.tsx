@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import "./App.css";
 
@@ -24,6 +25,8 @@ interface WorkflowPlan {
 
 interface GenerateResponse {
   message: string;
+  plan: string;
+  clarification: string;
   workflow: WorkflowPlan;
   components: ComponentResponse[];
 }
@@ -82,6 +85,7 @@ function App() {
           })()
         : prev
     );
+
     setConfigurations((prev) => {
       const updated = { ...prev };
       delete updated[componentId];
@@ -195,6 +199,7 @@ function App() {
 
         <section className="canvas-panel">
           <h2>Workspace</h2>
+
           {result && result.components.length > 0 && (
             <div className="workflow-header">
               <h3>{result.workflow.name}</h3>
@@ -205,14 +210,22 @@ function App() {
           {!result || result.components.length === 0 ? (
             <div className="empty-state">
               <h3>Your workspace is empty</h3>
+
               <p>
                 {result?.message ||
                   "Enter a request in the assistant to generate a configuration UI."}
               </p>
+
+              {/* Display the clarification question when provided by the backend */}
+              {result?.clarification?.trim() && (
+                <div className="clarification-message">
+                  <strong>Additional information needed:</strong>
+                  <p>{result.clarification}</p>
+                </div>
+              )}
             </div>
           ) : (
             <div className="component-container">
-            
               {result.components.map((component, index) => (
                 <div className="flow-step" key={index}>
                   <div className="generated-ui">
@@ -221,10 +234,12 @@ function App() {
                     </div>
 
                     <h3>{component.ui.title}</h3>
+
                     <div className="component-reason">
                       <strong>Why this component?</strong>
                       <p>{component.reason}</p>
                     </div>
+
                     <div className="reorder-buttons">
                       <button
                         onClick={() => handleMoveComponent(component.id, "up")}
@@ -240,6 +255,7 @@ function App() {
                         ↓ Move Down
                       </button>
                     </div>
+
                     <button
                       className="remove-button"
                       onClick={() => handleRemoveComponent(component.id)}
@@ -310,17 +326,16 @@ function App() {
                     )}
                   </div>
 
-              {index < result.components.length - 1 && (
-                <div className="flow-connector">
-                  <span>↓</span>
+                  {index < result.components.length - 1 && (
+                    <div className="flow-connector">
+                      <span>↓</span>
+                    </div>
+                  )}
                 </div>
-                )}
-              </div>
               ))}
-            </div>       
-            
+            </div>
           )}
-        </section> 
+        </section>
       </div>
     </div>
   );
