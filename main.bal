@@ -8,6 +8,7 @@ type UiField record {
     string name;
     string label;
     string 'type;
+    string[] options?;
 };
 
 type UiSchema record {
@@ -66,7 +67,7 @@ CatalogItem[] componentCatalog = [
         ui: {
             title: "HTTP Request Configuration",
             fields: [
-                {name: "method", label: "HTTP Method", 'type: "select"},
+                {name: "method", label: "HTTP Method", 'type: "select", options: ["GET", "POST", "PUT", "DELETE"]},
                 {name: "url", label: "Endpoint URL", 'type: "text"},
                 {name: "headers", label: "Headers", 'type: "text"}
             ]
@@ -106,8 +107,8 @@ CatalogItem[] componentCatalog = [
             title: "File Configuration",
             fields: [
                 {name: "path", label: "File Path", 'type: "text"},
-                {name: "format", label: "File Format", 'type: "select"},
-                {name: "operation", label: "File Operation", 'type: "select"}
+                {name: "format", label: "File Format", 'type: "select", options: ["CSV", "JSON", "XML"]},
+                {name: "operation", label: "File Operation", 'type: "select", options: ["Read", "Write"]}
             ]
         }
     }
@@ -135,24 +136,24 @@ service /api on httpListener {
 
     string clarification = selection.clarification ?:"";
 
-    if clarification.trim().length() == 0{
+    if clarification.trim().length() == 0 {
+
+        map<int> componentCounts = {};
 
         foreach ComponentSelection item in selection.components {
-            string componentType = item.'type.toUpperAscii();
+            string componentType = item.'type.trim().toUpperAscii();
 
             if isCatalogComponent(componentType) {
-                boolean alreadyAdded = false;
+                int count = (componentCounts[componentType] ?: 0) + 1;
+                componentCounts[componentType] = count;
 
-                foreach ComponentResponse existing in components {
-                    if existing.component == componentType {
-                        alreadyAdded = true;
-                    }
-                }
+                ComponentResponse component = check buildComponent(
+                    componentType,
+                    item.reason,
+                    count
+                );
 
-                if !alreadyAdded {
-                    ComponentResponse component = check buildComponent(componentType, item.reason);
-                    components.push(component);
-                }
+                components.push(component);
             }
         }
     }
@@ -193,11 +194,16 @@ service /api on httpListener {
     }
     
 }
-function buildComponent(string componentType, string reason) returns ComponentResponse|error {
+function buildComponent(
+    string componentType,
+    string reason,
+    int instanceNumber
+) returns ComponentResponse|error {
+
     foreach CatalogItem item in componentCatalog {
         if item.id.toUpperAscii() == componentType.toUpperAscii() {
             return {
-                id: "step-" + componentType.toLowerAscii(),
+                id: "step-" + componentType.toLowerAscii() + "-" + instanceNumber.toString(),
                 component: item.id,
                 reason: reason,
                 ui: item.ui

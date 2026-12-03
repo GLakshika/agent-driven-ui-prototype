@@ -6,6 +6,7 @@ interface UiField {
   name: string;
   label: string;
   type: string;
+  options?:string[];
 }
 
 interface ComponentResponse {
@@ -44,16 +45,118 @@ function App() {
     question: string;
   } | null>(null);
 
+  const [validationErrors, setValidationErrors] = useState<
+    Record<string, Record<string, string>>
+  >({});
+
+  const allComponentsConfigured =
+    (result?.components.length ?? 0) > 0 &&
+    (result?.components.every(
+      (component) => savedComponents[component.id]
+    ) ?? false);
+  
   const handleSaveConfiguration = (componentId: string) => {
-    setSavedData((prev) => ({
+  const component = result?.components.find(
+    (item) => item.id === componentId
+  );
+
+  if (!component) return;
+
+  const componentConfig = configurations[componentId] || {};
+  const errors: Record<string, string> = {};
+
+  // Validate each configuration field
+  for (const field of component.ui.fields) {
+    const value = componentConfig[field.name] || "";
+
+    if (!value.trim()) {
+      errors[field.name] = `${field.label} is required.`;
+    } else if (
+      field.name.toLowerCase() === "port" &&
+      (
+        !/^\d+$/.test(value.trim()) ||
+        Number(value) < 1 ||
+        Number(value) > 65535
+      )
+    ) {
+      errors[field.name] = "Enter a valid port number (1–65535).";
+    }
+    else if (
+      field.name.toLowerCase() === "url" &&
+      !/^https?:\/\/.+\..+/.test(value.trim())
+    ) {
+      errors[field.name] = "Enter a valid HTTP or HTTPS URL.";
+    }
+  }
+
+  // If validation fails, display errors
+  if (Object.keys(errors).length > 0) {
+    console.log("Component ID:", componentId);
+    console.log("Configuration:", componentConfig);
+    console.log("Validation errors:", errors);
+    setValidationErrors((prev) => ({
       ...prev,
-      [componentId]: { ...configurations[componentId] },
+      [componentId]: errors,
     }));
 
     setSavedComponents((prev) => ({
       ...prev,
-      [componentId]: true,
+      [componentId]: false,
     }));
+
+    return;
+  }
+
+  // Clear previous validation errors
+  setValidationErrors((prev) => ({
+    ...prev,
+    [componentId]: {},
+  }));
+
+  // Save configuration
+  setSavedData((prev) => ({
+    ...prev,
+    [componentId]: { ...componentConfig },
+  }));
+
+  setSavedComponents((prev) => ({
+    ...prev,
+    [componentId]: true,
+  }));
+};
+
+  const handleExportWorkflow = () => {
+    if (!result || !allComponentsConfigured) {
+      return;
+    }
+
+    const workflowConfiguration = {
+      workflowName: result.workflow?.name || "Generated Workflow",
+      prompt: workflowPrompt,
+      components: result.components.map((component) => ({
+        id: component.id,
+        component: component.component,
+        reason: component.reason,
+        configuration: savedData[component.id] || {},
+      })),
+    };
+
+    const blob = new Blob(
+      [JSON.stringify(workflowConfiguration, null, 2)],
+      { type: "application/json" }
+    );
+
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "workflow-configuration.json";
+
+    document.body.appendChild(link);
+    link.click();
+
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
   };
 
   const handleFieldChange = (
@@ -66,6 +169,14 @@ function App() {
       [componentId]: {
         ...prev[componentId],
         [fieldName]: value,
+      },
+    }));
+
+    setValidationErrors((prev) => ({
+      ...prev,
+      [componentId]: {
+        ...prev[componentId],
+        [fieldName]: "",
       },
     }));
   };
@@ -249,6 +360,46 @@ function App() {
             </div>
           )}
 
+          {result?.components.length ? (
+            <p className="workflow-status">
+              {allComponentsConfigured
+                ? "Workflow configuration completed!"
+                : "Workflow configuration pending..."}
+            </p>
+          ) : null}
+
+          {allComponentsConfigured && (
+            <button
+              className="export-button"
+              onClick={handleExportWorkflow}
+            >
+              Export Workflow Configuration
+            </button>
+          )}
+
+          {result?.workflow?.steps?.length ? (
+            <div className="workflow-overview">
+              <h3>Workflow Overview</h3>
+
+              <p>{result.plan}</p>
+
+              <div className="workflow-sequence">
+                {result.components.map((component, index) => (
+                  <div className="workflow-step" key={component.id}>
+                    <div className="workflow-step-card">
+                      <strong>{component.component}</strong>
+                      <p>{component.reason}</p>
+                    </div>
+
+                    {index < result.components.length - 1 && (
+                      <span className="workflow-arrow">→</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
           {!result || result.components.length === 0 ? (
             <div className="empty-state">
               <h3>Your workspace is empty</h3>
@@ -322,10 +473,12 @@ function App() {
                               }
                             >
                               <option value="">Select an option</option>
-                              <option value="GET">GET</option>
-                              <option value="POST">POST</option>
-                              <option value="PUT">PUT</option>
-                              <option value="DELETE">DELETE</option>
+
+                              {field.options?.map((option) => (
+                                <option key={option} value={option}>
+                                  {option}
+                                </option>
+                              ))}
                             </select>
                           ) : (
                             <input
@@ -340,6 +493,11 @@ function App() {
                                 )
                               }
                             />
+                          )}
+                          {validationErrors[component.id]?.[field.name] && (
+                            <p className="validation-error">
+                              {validationErrors[component.id][field.name]}
+                            </p>
                           )}
                         </div>
                       ))}
